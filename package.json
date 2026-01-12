@@ -1,0 +1,18 @@
+{
+  "name": "browser-nav-extension",
+  "version": "1.0.0",
+  "description": "A cross-browser extension",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [
+    "browser-extension",
+    "chrome-extension",
+    "firefox-addon"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "web-ext": "^8.0.0"
+  }
+}
