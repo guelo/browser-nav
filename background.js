@@ -1,5 +1,35 @@
 // Background service worker for the extension
 
+// Promise queue to prevent race conditions on storage operations
+let storageQueue = Promise.resolve();
+
+function queueStorageOp(fn) {
+  storageQueue = storageQueue.then(fn).catch(console.error);
+  return storageQueue;
+}
+
+async function getTabHistory() {
+  const { tabFocusHistory = [] } = await chrome.storage.local.get('tabFocusHistory');
+  return tabFocusHistory;
+}
+
+function updateTabFocus(tabId, windowId) {
+  return queueStorageOp(async () => {
+    const history = await getTabHistory();
+    const filtered = history.filter(entry => entry.tabId !== tabId);
+    filtered.unshift({ tabId, windowId, lastFocused: Date.now() });
+    await chrome.storage.local.set({ tabFocusHistory: filtered });
+  });
+}
+
+function removeTabFromHistory(tabId) {
+  return queueStorageOp(async () => {
+    const history = await getTabHistory();
+    const filtered = history.filter(entry => entry.tabId !== tabId);
+    await chrome.storage.local.set({ tabFocusHistory: filtered });
+  });
+}
+
 // Listen for extension installation or update
 chrome.runtime.onInstalled.addListener((details) => {
   console.log('Extension installed:', details.reason);
@@ -35,19 +65,18 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
 
 
 chrome.tabs.onActivated.addListener((activeInfo) => {
-  logFocus(activeInfo.tabId, "Internal Tab Switch");
+  updateTabFocus(activeInfo.tabId, activeInfo.windowId);
 });
 
 // Catch focus changes from the OS level
 chrome.windows.onFocusChanged.addListener(async (windowId) => {
-  if (windowId === chrome.windows.WINDOW_ID_NONE) {
-    logFocus(null, "Browser Blurred/Hidden");
-  } else {
+  if (windowId !== chrome.windows.WINDOW_ID_NONE) {
     const [tab] = await chrome.tabs.query({ active: true, windowId });
-    if (tab) logFocus(tab.id, "App Regained Focus");
+    if (tab) updateTabFocus(tab.id, tab.windowId);
   }
 });
 
-function logFocus(tabId, reason) {
-  console.log(`Focus moved to: ${tabId} | Reason: ${reason} | Time: ${new Date().toLocaleTimeString()}`);
-}
+// Remove closed tabs from history
+chrome.tabs.onRemoved.addListener((tabId) => {
+  removeTabFromHistory(tabId);
+});

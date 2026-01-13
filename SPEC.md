@@ -22,22 +22,34 @@ Track tab focus history using an LRU list in `chrome.storage.local` and sort tab
 ### New Helper Functions
 
 ```javascript
+// Promise queue to prevent race conditions on storage operations
+let storageQueue = Promise.resolve();
+
+function queueStorageOp(fn) {
+  storageQueue = storageQueue.then(fn).catch(console.error);
+  return storageQueue;
+}
+
 async function getTabHistory() {
   const { tabFocusHistory = [] } = await chrome.storage.local.get('tabFocusHistory');
   return tabFocusHistory;
 }
 
-async function updateTabFocus(tabId, windowId) {
-  const history = await getTabHistory();
-  const filtered = history.filter(entry => entry.tabId !== tabId);
-  filtered.unshift({ tabId, windowId, lastFocused: Date.now() });
-  await chrome.storage.local.set({ tabFocusHistory: filtered });
+function updateTabFocus(tabId, windowId) {
+  return queueStorageOp(async () => {
+    const history = await getTabHistory();
+    const filtered = history.filter(entry => entry.tabId !== tabId);
+    filtered.unshift({ tabId, windowId, lastFocused: Date.now() });
+    await chrome.storage.local.set({ tabFocusHistory: filtered });
+  });
 }
 
-async function removeTabFromHistory(tabId) {
-  const history = await getTabHistory();
-  const filtered = history.filter(entry => entry.tabId !== tabId);
-  await chrome.storage.local.set({ tabFocusHistory: filtered });
+function removeTabFromHistory(tabId) {
+  return queueStorageOp(async () => {
+    const history = await getTabHistory();
+    const filtered = history.filter(entry => entry.tabId !== tabId);
+    await chrome.storage.local.set({ tabFocusHistory: filtered });
+  });
 }
 ```
 

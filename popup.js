@@ -4,9 +4,59 @@ document.addEventListener('DOMContentLoaded', async () => {
   const tabsBody = document.getElementById('tabsBody');
   let highlightedIndex = -1;
 
-  const tabs = await chrome.tabs.query({});
+  // Fetch tabs and focus history in parallel
+  const [allTabs, { tabFocusHistory = [] }] = await Promise.all([
+    chrome.tabs.query({}),
+    chrome.storage.local.get('tabFocusHistory')
+  ]);
 
+  // Create lookup map: tabId -> lastFocused
+  const focusMap = new Map(tabFocusHistory.map(h => [h.tabId, h.lastFocused]));
+
+  // For tabs without focus history, get lastVisitTime from History API
+  const tabsWithoutHistory = allTabs.filter(t => !focusMap.has(t.id));
+  const historyResults = await Promise.all(
+    tabsWithoutHistory.map(t => chrome.history.getVisits({ url: t.url }))
+  );
+  const visitTimeMap = new Map();
+  tabsWithoutHistory.forEach((tab, i) => {
+    const visits = historyResults[i];
+    if (visits.length > 0) {
+      visitTimeMap.set(tab.id, visits[visits.length - 1].visitTime);
+    }
+  });
+
+  // Sort: tabs with focus history first (by lastFocused), then tabs without (by lastVisitTime)
+  const tabs = allTabs.sort((a, b) => {
+    const aHasFocus = focusMap.has(a.id);
+    const bHasFocus = focusMap.has(b.id);
+
+    // Tabs with focus history come first
+    if (aHasFocus && !bHasFocus) return -1;
+    if (!aHasFocus && bHasFocus) return 1;
+
+    // Both have focus history: sort by lastFocused
+    if (aHasFocus && bHasFocus) {
+      return focusMap.get(b.id) - focusMap.get(a.id);
+    }
+
+    // Neither has focus history: sort by lastVisitTime
+    const aTime = visitTimeMap.get(a.id) ?? 0;
+    const bTime = visitTimeMap.get(b.id) ?? 0;
+    return bTime - aTime;
+  });
+
+  let dividerInserted = false;
   for (const tab of tabs) {
+    // Insert divider before first tab without history
+    if (!dividerInserted && !focusMap.has(tab.id)) {
+      const divider = document.createElement('tr');
+      divider.className = 'divider';
+      divider.innerHTML = '<td colspan="4"><hr></td>';
+      tabsBody.appendChild(divider);
+      dividerInserted = true;
+    }
+
     const row = document.createElement('tr');
     row.innerHTML = `
       <td><img src="${tab.favIconUrl || ''}" width="16" height="16" alt=""></td>
@@ -17,7 +67,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     tabsBody.appendChild(row);
   }
 
-  const rows = tabsBody.querySelectorAll('tr');
+  const rows = tabsBody.querySelectorAll('tr:not(.divider)');
 
   function updateHighlight(newIndex) {
     if (rows[highlightedIndex]) {

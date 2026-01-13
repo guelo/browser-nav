@@ -113,3 +113,16 @@ button:active {
 #tabsTable tbody tr.highlighted:hover {
   background-color: #e3f2fd;
 }
+
+#tabsTable tbody tr.divider {
+  cursor: default;
+}
+
+#tabsTable tbody tr.divider td {
+  padding: 4px 0;
+}
+
+#tabsTable tbody tr.divider hr {
+  border: none;
+  border-top: 1px solid #ccc;
+}
