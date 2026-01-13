@@ -1,32 +1,57 @@
 // Popup script
 
-document.addEventListener('DOMContentLoaded', () => {
-  const actionButton = document.getElementById('actionButton');
-  const statusDiv = document.getElementById('status');
+document.addEventListener('DOMContentLoaded', async () => {
+  const tabsBody = document.getElementById('tabsBody');
+  let highlightedIndex = -1;
 
-  // Button click handler
-  actionButton.addEventListener('click', async () => {
-    statusDiv.textContent = 'Processing...';
+  const tabs = await chrome.tabs.query({});
 
-    try {
-      // Get current tab
-      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  for (const tab of tabs) {
+    const row = document.createElement('tr');
+    row.innerHTML = `
+      <td><img src="${tab.favIconUrl || ''}" width="16" height="16" alt=""></td>
+      <td>${tab.title || ''}</td>
+      <td>${tab.url || ''}</td>
+      <td>${tab.windowId}</td>
+    `;
+    tabsBody.appendChild(row);
+  }
 
-      // Send message to content script
-      const response = await chrome.tabs.sendMessage(tab.id, {
-        type: 'EXAMPLE'
-      });
+  const rows = tabsBody.querySelectorAll('tr');
 
-      statusDiv.textContent = 'Success! ' + JSON.stringify(response);
-    } catch (error) {
-      statusDiv.textContent = 'Error: ' + error.message;
-      console.error('Error:', error);
+  function updateHighlight(newIndex) {
+    if (rows[highlightedIndex]) {
+      rows[highlightedIndex].classList.remove('highlighted');
     }
+    highlightedIndex = newIndex;
+    rows[highlightedIndex].classList.add('highlighted');
+  }
+
+  async function selectRow(tab) {
+    await chrome.tabs.update(tab.id, { active: true });
+    await chrome.windows.update(tab.windowId, { focused: true });
+    window.close();
+  }
+
+  // Initialize highlight to second row (or first if only one exists)
+  if (rows.length > 0) {
+    updateHighlight(Math.min(1, rows.length - 1));
+  }
+
+  // Mouse clicks
+  rows.forEach((row, i) => {
+    row.addEventListener('click', () => selectRow(tabs[i]));
   });
 
-  // Load initial state
-  chrome.storage.local.get(['exampleData'], (result) => {
-    console.log('Loaded data:', result.exampleData);
+  // Keyboard navigation
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' && highlightedIndex < rows.length - 1) {
+      updateHighlight(highlightedIndex + 1);
+    } else if (e.key === 'ArrowUp' && highlightedIndex > 0) {
+      updateHighlight(highlightedIndex - 1);
+    } else if (e.key === 'Enter') {
+      selectRow(tabs[highlightedIndex]);
+    }
   });
 });
 

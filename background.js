@@ -32,3 +32,22 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     console.log('Tab loaded:', tab.url);
   }
 });
+
+
+chrome.tabs.onActivated.addListener((activeInfo) => {
+  logFocus(activeInfo.tabId, "Internal Tab Switch");
+});
+
+// Catch focus changes from the OS level
+chrome.windows.onFocusChanged.addListener(async (windowId) => {
+  if (windowId === chrome.windows.WINDOW_ID_NONE) {
+    logFocus(null, "Browser Blurred/Hidden");
+  } else {
+    const [tab] = await chrome.tabs.query({ active: true, windowId });
+    if (tab) logFocus(tab.id, "App Regained Focus");
+  }
+});
+
+function logFocus(tabId, reason) {
+  console.log(`Focus moved to: ${tabId} | Reason: ${reason} | Time: ${new Date().toLocaleTimeString()}`);
+}

@@ -17,17 +17,27 @@
     }
   },
   "background": {
-    "scripts": ["background.js"]
+    "service_worker": "background.js",
+    "type": "module"
   },
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": ["content.js"]
+      "js": ["lib/browser-polyfill.min.js", "content.js"]
     }
   ],
   "permissions": [
     "activeTab",
-    "storage"
+    "storage",
+    "tabs"
   ],
-  "host_permissions": []
+  "host_permissions": [],
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Ctrl+E"
+      },
+      "description": "Open the popup"
+    }
+  }
 }

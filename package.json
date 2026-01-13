@@ -14,5 +14,8 @@
   "license": "MIT",
   "devDependencies": {
     "web-ext": "^8.0.0"
+  },
+  "dependencies": {
+    "webextension-polyfill": "^0.12.0"
   }
 }

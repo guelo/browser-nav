@@ -3,18 +3,27 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Browser Nav Extension</title>
   <link rel="stylesheet" href="popup.css">
+  <title></title>
 </head>
 <body>
   <div class="container">
-    <h1>Browser Nav</h1>
     <div class="content">
-      <p>Extension is active!</p>
-      <button id="actionButton">Click Me</button>
-      <div id="status"></div>
+      <table id="tabsTable">
+        <thead>
+          <tr>
+            <th></th>
+            <th></th>
+            <th></th>
+            <th>Window</th>
+          </tr>
+        </thead>
+        <tbody id="tabsBody">
+        </tbody>
+      </table>
     </div>
   </div>
+  <script src="lib/browser-polyfill.min.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>
