@@ -2,10 +2,13 @@
 
 document.addEventListener('DOMContentLoaded', async () => {
   const tabsBody = document.getElementById('tabsBody');
+  const searchInput = document.getElementById('searchInput');
   let highlightedIndex = -1;
+  let filteredTabs = [];
+  let allTabs = [];
 
   // Fetch tabs and focus history in parallel
-  const [allTabs, { tabFocusHistory = [] }] = await Promise.all([
+  const [fetchedTabs, { tabFocusHistory = [] }] = await Promise.all([
     chrome.tabs.query({}),
     chrome.storage.local.get('tabFocusHistory')
   ]);
@@ -14,7 +17,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const focusMap = new Map(tabFocusHistory.map(h => [h.tabId, h.lastFocused]));
 
   // For tabs without focus history, get lastVisitTime from History API
-  const tabsWithoutHistory = allTabs.filter(t => !focusMap.has(t.id));
+  const tabsWithoutHistory = fetchedTabs.filter(t => !focusMap.has(t.id));
   const historyResults = await Promise.all(
     tabsWithoutHistory.map(t => chrome.history.getVisits({ url: t.url }))
   );
@@ -27,7 +30,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   // Sort: tabs with focus history first (by lastFocused), then tabs without (by lastVisitTime)
-  const tabs = allTabs.sort((a, b) => {
+  allTabs = fetchedTabs.sort((a, b) => {
     const aHasFocus = focusMap.has(a.id);
     const bHasFocus = focusMap.has(b.id);
 
@@ -46,35 +49,81 @@ document.addEventListener('DOMContentLoaded', async () => {
     return bTime - aTime;
   });
 
-  let dividerInserted = false;
-  for (const tab of tabs) {
-    // Insert divider before first tab without history
-    if (!dividerInserted && !focusMap.has(tab.id)) {
-      const divider = document.createElement('tr');
-      divider.className = 'divider';
-      divider.innerHTML = '<td colspan="4"><hr></td>';
-      tabsBody.appendChild(divider);
-      dividerInserted = true;
+  function renderTabs(tabs) {
+    tabsBody.innerHTML = '';
+    filteredTabs = tabs;
+
+    let dividerInserted = false;
+    for (const tab of tabs) {
+      // Insert divider before first tab without history (only if not filtering)
+      if (!searchInput.value && !dividerInserted && !focusMap.has(tab.id)) {
+        const divider = document.createElement('tr');
+        divider.className = 'divider';
+        divider.innerHTML = '<td colspan="4"><hr></td>';
+        tabsBody.appendChild(divider);
+        dividerInserted = true;
+      }
+
+      const row = document.createElement('tr');
+      row.innerHTML = `
+        <td><img src="${tab.favIconUrl || ''}" width="16" height="16" alt=""></td>
+        <td>${escapeHtml(tab.title || '')}</td>
+        <td>${tab.windowId}</td>
+      `;
+      tabsBody.appendChild(row);
     }
 
-    const row = document.createElement('tr');
-    row.innerHTML = `
-      <td><img src="${tab.favIconUrl || ''}" width="16" height="16" alt=""></td>
-      <td>${tab.title || ''}</td>
-      <td>${tab.url || ''}</td>
-      <td>${tab.windowId}</td>
-    `;
-    tabsBody.appendChild(row);
+    // Re-bind click handlers
+    const rows = tabsBody.querySelectorAll('tr:not(.divider)');
+    rows.forEach((row, i) => {
+      row.addEventListener('click', () => selectRow(filteredTabs[i]));
+    });
+
+    // Reset highlight
+    highlightedIndex = -1;
+    if (rows.length > 0) {
+      // If filtering, highlight first result; otherwise highlight second (or first if only one)
+      const defaultIndex = searchInput.value ? 0 : Math.min(1, rows.length - 1);
+      updateHighlight(defaultIndex);
+    }
   }
 
-  const rows = tabsBody.querySelectorAll('tr:not(.divider)');
+  function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  function filterTabs(query) {
+    if (!query) {
+      renderTabs(allTabs);
+      return;
+    }
+
+    const lowerQuery = query.toLowerCase();
+    const matched = allTabs.filter(tab => {
+      const title = (tab.title || '').toLowerCase();
+      const url = (tab.url || '').toLowerCase();
+      return title.includes(lowerQuery) || url.includes(lowerQuery);
+    });
+
+    renderTabs(matched);
+  }
+
+  function getRows() {
+    return tabsBody.querySelectorAll('tr:not(.divider)');
+  }
 
   function updateHighlight(newIndex) {
+    const rows = getRows();
     if (rows[highlightedIndex]) {
       rows[highlightedIndex].classList.remove('highlighted');
     }
     highlightedIndex = newIndex;
-    rows[highlightedIndex].classList.add('highlighted');
+    if (rows[highlightedIndex]) {
+      rows[highlightedIndex].classList.add('highlighted');
+      rows[highlightedIndex].scrollIntoView({ block: 'nearest' });
+    }
   }
 
   async function selectRow(tab) {
@@ -83,24 +132,50 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.close();
   }
 
-  // Initialize highlight to second row (or first if only one exists)
-  if (rows.length > 0) {
-    updateHighlight(Math.min(1, rows.length - 1));
-  }
+  // Initial render
+  renderTabs(allTabs);
 
-  // Mouse clicks
-  rows.forEach((row, i) => {
-    row.addEventListener('click', () => selectRow(tabs[i]));
+  // Auto-focus search input so typing immediately works
+  searchInput.focus();
+
+  // Filter as user types
+  searchInput.addEventListener('input', () => {
+    filterTabs(searchInput.value);
   });
 
   // Keyboard navigation
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowDown' && highlightedIndex < rows.length - 1) {
-      updateHighlight(highlightedIndex + 1);
-    } else if (e.key === 'ArrowUp' && highlightedIndex > 0) {
-      updateHighlight(highlightedIndex - 1);
+    const rows = getRows();
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (highlightedIndex < rows.length - 1) {
+        updateHighlight(highlightedIndex + 1);
+      }
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (highlightedIndex > 0) {
+        updateHighlight(highlightedIndex - 1);
+      }
     } else if (e.key === 'Enter') {
-      selectRow(tabs[highlightedIndex]);
+      e.preventDefault();
+      if (filteredTabs[highlightedIndex]) {
+        selectRow(filteredTabs[highlightedIndex]);
+      }
+    } else if (e.key === 'Escape') {
+      // Clear search and reset
+      searchInput.value = '';
+      filterTabs('');
+      searchInput.focus();
+    }
+  });
+
+  // Redirect typing to search input if not already focused
+  document.addEventListener('keydown', (e) => {
+    if (document.activeElement !== searchInput &&
+        e.key.length === 1 &&
+        !e.ctrlKey && !e.metaKey && !e.altKey) {
+      searchInput.focus();
     }
   });
 });

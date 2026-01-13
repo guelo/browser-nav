@@ -4,17 +4,18 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="stylesheet" href="popup.css">
-  <title></title>
+  <title>Recent Tabs</title>
 </head>
 <body>
-  <div class="container">
     <div class="content">
+      <div id="searchContainer">
+        <input type="text" id="searchInput" placeholder="Type to filter tabs..." autocomplete="off">
+      </div>
       <table id="tabsTable">
         <thead>
           <tr>
             <th></th>
-            <th></th>
-            <th></th>
+            <th>Recent Tabs</th>
             <th>Window</th>
           </tr>
         </thead>
@@ -22,7 +23,6 @@
         </tbody>
       </table>
     </div>
-  </div>
   <script src="lib/browser-polyfill.min.js"></script>
   <script src="popup.js"></script>
 </body>
