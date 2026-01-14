@@ -65,10 +65,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
 
       const row = document.createElement('tr');
+      row.dataset.tabId = tab.id;
       row.innerHTML = `
         <td><img src="${tab.favIconUrl || ''}" width="16" height="16" alt=""></td>
         <td>${escapeHtml(tab.title || '')}</td>
         <td>${tab.windowId}</td>
+        <td class="close-cell"><button class="close-btn" title="Close tab"><img src="icons/closetab.png" width="16" height="16" alt="Close"></button></td>
       `;
       tabsBody.appendChild(row);
     }
@@ -77,6 +79,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     const rows = tabsBody.querySelectorAll('tr:not(.divider)');
     rows.forEach((row, i) => {
       row.addEventListener('click', () => selectRow(filteredTabs[i]));
+      const closeBtn = row.querySelector('.close-btn');
+      if (closeBtn) {
+        closeBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          closeTab(filteredTabs[i]);
+        });
+      }
     });
 
     // Reset highlight
@@ -130,6 +139,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     await chrome.tabs.update(tab.id, { active: true });
     await chrome.windows.update(tab.windowId, { focused: true });
     window.close();
+  }
+
+  async function closeTab(tab) {
+    await chrome.tabs.remove(tab.id);
+    // Remove from allTabs array
+    allTabs = allTabs.filter(t => t.id !== tab.id);
+    // Re-render with current filter
+    filterTabs(searchInput.value);
   }
 
   // Initial render

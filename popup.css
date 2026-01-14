@@ -113,12 +113,17 @@ button:active {
 
 #tabsTable th:nth-child(2),
 #tabsTable td:nth-child(2) {
-  width: 350px;
+  width: 320px;
 }
 
 #tabsTable th:nth-child(3),
 #tabsTable td:nth-child(3) {
-  width: 60px;
+  width: 70px;
+}
+
+#tabsTable th:nth-child(4),
+#tabsTable td:nth-child(4) {
+  width: 28px;
 }
 
 #tabsTable img {
@@ -152,4 +157,43 @@ button:active {
 #tabsTable tbody tr.divider hr {
   border: none;
   border-top: 1px solid #ccc;
+}
+
+/* Close button styling */
+.close-cell {
+  padding: 0 4px !important;
+}
+
+.close-btn {
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  visibility: hidden;
+  opacity: 0.4;
+}
+
+.close-btn img {
+  filter: grayscale(100%);
+}
+
+/* State 2: Hovering over the row - show button in light grey */
+#tabsTable tbody tr:hover .close-btn {
+  visibility: visible;
+}
+
+/* State 3: Hovering over the button - full color */
+#tabsTable tbody tr .close-btn:hover {
+  opacity: 1;
+  background-color: rgba(0, 0, 0, 0.1);
+}
+
+#tabsTable tbody tr .close-btn:hover img {
+  filter: none;
 }
