@@ -3,6 +3,15 @@
   "name": "Recent Tab Switcher",
   "version": "1.0.0",
   "description": "A cross-browser extension",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "recent-tab-switcher@mvargas",
+      "strict_min_version": "109.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
+    }
+  },
   "icons": {
     "16": "icons/icon-16.png",
     "48": "icons/icon-48.png",
@@ -28,16 +37,15 @@
     }
   ],
   "permissions": [
-    "activeTab",
     "history",
     "storage",
     "tabs"
   ],
-  "host_permissions": [],
   "commands": {
     "_execute_action": {
       "suggested_key": {
-        "default": "Ctrl+E"
+        "default": "Ctrl+E",
+        "mac": "MacCtrl+E"
       },
       "description": "Open the popup"
     }
