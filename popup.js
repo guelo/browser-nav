@@ -1,6 +1,7 @@
 // Popup script
 
 document.addEventListener('DOMContentLoaded', async () => {
+  const tabsTable = document.getElementById('tabsTable');
   const tabsBody = document.getElementById('tabsBody');
   const searchInput = document.getElementById('searchInput');
   let highlightedIndex = -1;
@@ -53,13 +54,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     tabsBody.innerHTML = '';
     filteredTabs = tabs;
 
+    // Only show the audio column when some tab is playing sound
+    const hasAudio = allTabs.some(t => t.audible);
+    tabsTable.classList.toggle('no-audio', !hasAudio);
+
     let dividerInserted = false;
     for (const tab of tabs) {
       // Insert divider before first tab without history (only if not filtering)
       if (!searchInput.value && !dividerInserted && !focusMap.has(tab.id)) {
         const divider = document.createElement('tr');
         divider.className = 'divider';
-        divider.innerHTML = '<td colspan="4"><hr></td>';
+        divider.innerHTML = `<td colspan="${hasAudio ? 5 : 4}"><hr></td>`;
         tabsBody.appendChild(divider);
         dividerInserted = true;
       }
@@ -70,6 +75,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         <td><img src="${tab.favIconUrl || ''}" width="16" height="16" alt=""></td>
         <td>${escapeHtml(tab.title || '')}</td>
         <td>${tab.windowId}</td>
+        <td class="audio-cell">${audioButton(tab)}</td>
         <td class="close-cell"><button class="close-btn" title="Close tab"><img src="icons/closetab.png" width="16" height="16" alt="Close"></button></td>
       `;
       tabsBody.appendChild(row);
@@ -79,6 +85,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     const rows = tabsBody.querySelectorAll('tr:not(.divider)');
     rows.forEach((row, i) => {
       row.addEventListener('click', () => selectRow(filteredTabs[i]));
+      const audioBtn = row.querySelector('.audio-btn');
+      if (audioBtn) {
+        audioBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleMute(filteredTabs[i], audioBtn);
+        });
+      }
       const closeBtn = row.querySelector('.close-btn');
       if (closeBtn) {
         closeBtn.addEventListener('click', (e) => {
@@ -95,6 +108,31 @@ document.addEventListener('DOMContentLoaded', async () => {
       const defaultIndex = searchInput.value ? 0 : Math.min(1, rows.length - 1);
       updateHighlight(defaultIndex);
     }
+  }
+
+  // Mute/unmute button for tabs currently producing sound (crossed out if muted)
+  function audioButton(tab) {
+    if (!tab.audible) return '';
+    const muted = tab.mutedInfo?.muted;
+    return `<button class="audio-btn" title="${muted ? 'Unmute tab' : 'Mute tab'}">${audioSvg(muted)}</button>`;
+  }
+
+  function audioSvg(muted) {
+    const waves = muted
+      ? '<path d="M16 9l5 6M21 9l-5 6"/>'
+      : '<path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>';
+    return `<svg class="audio-icon" viewBox="0 0 24 24" width="14" height="14" aria-label="${muted ? 'Muted' : 'Playing audio'}" role="img">` +
+      '<path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor" stroke="none"/>' +
+      waves + '</svg>';
+  }
+
+  async function toggleMute(tab, btn) {
+    const muted = !tab.mutedInfo?.muted;
+    await chrome.tabs.update(tab.id, { muted });
+    tab.mutedInfo = { ...tab.mutedInfo, muted };
+    // Swap the icon in place so the highlight and scroll position stay put
+    btn.title = muted ? 'Unmute tab' : 'Mute tab';
+    btn.innerHTML = audioSvg(muted);
   }
 
   function escapeHtml(text) {

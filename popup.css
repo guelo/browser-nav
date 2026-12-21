@@ -113,7 +113,7 @@ button:active {
 
 #tabsTable th:nth-child(2),
 #tabsTable td:nth-child(2) {
-  width: 320px;
+  width: 298px;
 }
 
 #tabsTable th:nth-child(3),
@@ -123,6 +123,11 @@ button:active {
 
 #tabsTable th:nth-child(4),
 #tabsTable td:nth-child(4) {
+  width: 22px;
+}
+
+#tabsTable th:nth-child(5),
+#tabsTable td:nth-child(5) {
   width: 28px;
 }
 
@@ -132,6 +137,50 @@ button:active {
 
 #tabsTable tbody tr {
   cursor: pointer;
+}
+
+/* With no tab playing audio, drop the audio column and give its width to the title */
+#tabsTable.no-audio th:nth-child(4),
+#tabsTable.no-audio td:nth-child(4) {
+  display: none;
+}
+
+#tabsTable.no-audio th:nth-child(2),
+#tabsTable.no-audio td:nth-child(2) {
+  width: 320px;
+}
+
+/* Speaker icon for tabs playing audio */
+.audio-cell {
+  padding: 0 2px !important;
+}
+
+.audio-btn {
+  width: 20px;
+  height: 20px;
+  padding: 3px;
+  margin: 0 auto;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#tabsTable tbody tr .audio-btn:hover,
+#tabsTable tbody tr .audio-btn:active {
+  background-color: rgba(0, 0, 0, 0.1);
+}
+
+.audio-icon {
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  color: #000;
 }
 
 #tabsTable tbody tr.highlighted {
